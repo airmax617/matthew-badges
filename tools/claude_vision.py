@@ -8,6 +8,9 @@ import base64, io, json, os
 from PIL import Image
 
 MODEL = "claude-opus-5-5"
+HAIKU = "claude-haiku-5-5"   # no server-side fallback on Haiku
+usage = {"input": 0, "output": 0, "calls": 0}  # running totals, for cost reports
+usage_by_model = {}
 OPENCLAW_CONFIG = os.path.expanduser("~/.openclaw/openclaw.json")
 
 
@@ -52,24 +55,33 @@ def image_block(img, max_px=1568, quality=85):
                                         "data": base64.standard_b64encode(buf.getvalue()).decode()}}
 
 
-def ask_json(content, schema, effort="medium", max_tokens=16000):
+def ask_json(content, schema, effort="medium", max_tokens=16000, model=MODEL):
     """One user turn (list of content blocks) -> dict matching `schema`. Raises ClaudeError."""
     import anthropic
+    body = {"output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}}}
+    kw = {}
+    if model != HAIKU:
+        body["fallbacks"] = "default"
+        kw["betas"] = ["server-side-fallback-2026-07-01"]
     try:
         with client().beta.messages.stream(
-            model=MODEL,
+            model=model,
             max_tokens=max_tokens,
-            betas=["server-side-fallback-2026-07-01"],
-            extra_body={"fallbacks": "default",
-                        "output_config": {"effort": effort,
-                                          "format": {"type": "json_schema", "schema": schema}}},
+            extra_body=body,
             messages=[{"role": "user", "content": content}],
+            **kw,
         ) as stream:
             resp = stream.get_final_message()
     except anthropic.APIStatusError as e:
         raise ClaudeError(f"API {e.status_code}: {e.message}")
     except anthropic.APIConnectionError as e:
         raise ClaudeError(f"connection error: {e}")
+    usage["calls"] += 1
+    usage["input"] += resp.usage.input_tokens
+    usage["output"] += resp.usage.output_tokens
+    u = usage_by_model.setdefault(model, {"input": 0, "output": 0})
+    u["input"] += resp.usage.input_tokens
+    u["output"] += resp.usage.output_tokens
     if resp.stop_reason == "refusal":
         raise ClaudeError("the model declined this request")
     if resp.stop_reason == "max_tokens":

@@ -11,3 +11,4 @@ state/image-agent.json
 state/image-review/
 state/videos/
 state/.publish.lock
+catalog/

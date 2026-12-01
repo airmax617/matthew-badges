@@ -117,6 +117,123 @@ def review_redo(h, badge_id):
     return {"ok": True}, 200
 
 
+# ── badge catalog review (/catalog-review) ─────────────────────────────────────
+
+CAT = os.path.join(ROOT, "catalog")
+CAT_DB = os.path.join(CAT, "images.db")
+CAT_LOG = os.path.join(ROOT, "logs", "catalog-images.log")
+_retry_proc = [None]
+
+
+def _catdb():
+    import sqlite3
+    from catalog_images import open_images_db
+    db = open_images_db()
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def _cat_folder(db, folder):
+    """Only folders that are in the database, and only inside catalog/badges."""
+    if not isinstance(folder, str) or not db.execute("SELECT 1 FROM badges WHERE folder = ?", (folder,)).fetchone():
+        return None
+    d = os.path.realpath(os.path.join(CAT, folder))
+    return d if d.startswith(os.path.realpath(os.path.join(CAT, "badges")) + os.sep) else None
+
+
+def catalog_list(view):
+    where = {"todo": "status IN ('found','found_crop') AND review IS NULL",
+             "kept": "review = 'keep'",
+             "retry": "review = 'retry'",
+             "gaveup": "review = 'gave_up'"}.get(view)
+    if not where:
+        return {"error": "bad view"}, 400
+    db = _catdb()
+    counts = {v: db.execute(f"SELECT count(*) FROM badges WHERE {w}").fetchone()[0] for v, w in
+              (("todo", "status IN ('found','found_crop') AND review IS NULL"), ("kept", "review = 'keep'"),
+               ("retry", "review = 'retry'"), ("gaveup", "review = 'gave_up'"))}
+    rows = db.execute(f"""SELECT folder, make, model, kind, status, note, file_page, review_note, rejected, checked
+                          FROM badges WHERE {where} ORDER BY make, model""").fetchall()
+    items = [{"folder": r["folder"], "make": r["make"], "model": r["model"] or "", "kind": r["kind"],
+              "cutout": r["status"] == "found", "note": (r["note"] or "")[:300], "source": r["file_page"],
+              "reviewNote": r["review_note"], "tries": len(json.loads(r["rejected"] or "[]")), "checked": r["checked"]}
+             for r in rows]
+    return {"counts": counts, "items": items, "working": _retry_running()}, 200
+
+
+def _retry_running():
+    p = _retry_proc[0]
+    return p is not None and p.poll() is None
+
+
+def _start_retry_worker():
+    import subprocess
+    if _retry_running():
+        return  # the running worker picks new 'retry' rows up before it exits
+    log = open(CAT_LOG, "a")
+    _retry_proc[0] = subprocess.Popen(["/usr/bin/python3", os.path.join(ROOT, "tools", "catalog_images.py"),
+                                       "--review-queue"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                      start_new_session=True)
+    log.close()
+
+
+def catalog_decide(h):
+    from urllib.parse import unquote
+    length = int(h.headers.get("Content-Length") or 0)
+    try:
+        body = json.loads(h.rfile.read(min(length, 10000)) or b"{}")
+    except ValueError:
+        return {"error": "bad request"}, 400
+    action, note = body.get("action"), str(body.get("note") or "").strip()[:500]
+    if action not in ("keep", "wrong", "retry", "undo"):
+        return {"error": "action must be keep, wrong, retry or undo"}, 400
+    if action == "retry" and not note:
+        return {"error": "Write what to change first"}, 400
+    db = _catdb()
+    folder = body.get("folder")
+    if not _cat_folder(db, folder):
+        return {"error": "Unknown badge"}, 404
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    if action == "keep":
+        db.execute("UPDATE badges SET review = 'keep', reviewed_at = ? WHERE folder = ?", (now, folder))
+    elif action == "undo":
+        db.execute("UPDATE badges SET review = NULL, reviewed_at = ? WHERE folder = ? AND review = 'keep'", (now, folder))
+    else:
+        r = db.execute("SELECT file_page, rejected FROM badges WHERE folder = ?", (folder,)).fetchone()
+        rejected = json.loads(r["rejected"] or "[]")
+        if r["file_page"] and "/wiki/" in r["file_page"]:
+            title = unquote(r["file_page"].split("/wiki/", 1)[1]).replace("_", " ")
+            if title not in rejected:
+                rejected.append(title)
+        db.execute("UPDATE badges SET review = 'retry', review_note = ?, reviewed_at = ?, rejected = ? WHERE folder = ?",
+                   (note or None, now, json.dumps(rejected), folder))
+    db.commit()
+    if action in ("wrong", "retry"):
+        _start_retry_worker()
+    return {"ok": True}, 200
+
+
+def catalog_img(h, folder, name):
+    db = _catdb()
+    d = _cat_folder(db, folder)
+    if not d:
+        return h.send_json({"error": "Not found"}, 404)
+    if name == "thumb":
+        src, out = os.path.join(d, "screen.jpg"), os.path.join(d, "thumb.jpg")
+        if os.path.isfile(src) and (not os.path.isfile(out) or os.path.getmtime(out) < os.path.getmtime(src)):
+            from PIL import Image
+            im = Image.open(src).convert("RGB")
+            im.thumbnail((480, 480))
+            im.save(out, quality=82)
+        return _file(h, out)
+    if name == "original":
+        for f in sorted(os.listdir(d)):
+            if f.startswith("original."):
+                ext = f.split(".")[-1].lower()
+                return _file(h, os.path.join(d, f), {"png": "image/png", "webp": "image/webp"}.get(ext, "image/jpeg"))
+    return h.send_json({"error": "Not found"}, 404)
+
+
 # ── video scanner ─────────────────────────────────────────────────────────────
 
 def video_upload(h):
@@ -201,6 +318,17 @@ def handle_get(h, path):
         _file(h, os.path.join(QUEUE, bid, name))
     elif re.fullmatch(r"/tile/[0-9a-f]{8}\.jpg", path):
         _file(h, os.path.join(TILES, path.split("/")[-1]))
+    elif path in ("/catalog-review", "/catalog-review.html"):
+        _file(h, os.path.join(BASE_DIR, "catalog-review.html"), "text/html; charset=utf-8")
+    elif path.startswith("/api/catalog/review"):
+        from urllib.parse import parse_qs, urlparse
+        view = parse_qs(urlparse(h.path).query).get("view", ["todo"])[0]
+        body, code = catalog_list(view)
+        h.send_json(body, code)
+    elif path == "/catalog-img":
+        from urllib.parse import parse_qs, urlparse
+        q = parse_qs(urlparse(h.path).query)
+        catalog_img(h, q.get("f", [""])[0], q.get("n", ["thumb"])[0])
     elif path in ("/video", "/video.html"):
         _file(h, os.path.join(BASE_DIR, "video.html"), "text/html; charset=utf-8")
     elif path == "/api/videos":
@@ -228,6 +356,10 @@ def handle_get(h, path):
 
 
 def handle_post(h, path, server):
+    if path == "/api/catalog/decide":
+        body, code = catalog_decide(h)
+        h.send_json(body, code)
+        return True
     m = re.fullmatch(r"/api/review/([0-9a-f]{8})/redo", path)
     if m:
         body, code = review_redo(h, m.group(1))
