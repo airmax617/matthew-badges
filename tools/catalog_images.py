@@ -411,6 +411,7 @@ def main():
     ap.add_argument("--no-telegram", action="store_true")
     ap.add_argument("--budget", type=float, default=0, help="stop once Claude spend reaches this many dollars")
     ap.add_argument("--us-first", action="store_true", help="American makes first")
+    ap.add_argument("--reverse", action="store_true", help="work from the end of the list (a second worker)")
     ap.add_argument("--review-queue", action="store_true", help="redo badges marked Wrong / Try again, then exit")
     a = ap.parse_args()
     if a.review_queue:
@@ -427,8 +428,11 @@ def main():
                              a.us_first and r["Country"] != "United States", r["Make"], r["Model"]))
     todo = [r for r in todo if a.only or done.get(r["Folder"]) not in ("found", "found_crop") and
             (a.retry_none or done.get(r["Folder"]) != "none")]
+    if a.reverse:
+        todo.reverse()
     if a.limit:
         todo = todo[:a.limit]
+    started = datetime.now().isoformat(timespec="seconds")
     log(f"badge images: {len(todo)} to look for (tier <= {a.tier}, {a.kind})")
     if not a.no_telegram and len(todo) > 20:
         telegram(f"🔎 Badge catalog: starting pictures for {len(todo)} badges (tier {a.tier}, {a.kind}).")
@@ -440,6 +444,10 @@ def main():
             todo = todo[:i - 1]
             break
         label = f"{r['Make']} {r['Model']}".strip()
+        prev = db.execute("SELECT checked FROM badges WHERE folder = ?", (r["Folder"],)).fetchone()
+        if not a.only and prev and prev[0] and prev[0] >= started:
+            log(f"  [{i}/{len(todo)}] {label}: already done by the other worker; stopping")
+            break  # the two workers met in the middle
         try:
             res = process(db, r, log)
         except Exception as e:

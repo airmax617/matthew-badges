@@ -226,12 +226,39 @@ def catalog_img(h, folder, name):
             im.thumbnail((480, 480))
             im.save(out, quality=82)
         return _file(h, out)
+    if name == "screen":
+        return _file(h, os.path.join(d, "screen.jpg"))
     if name == "original":
         for f in sorted(os.listdir(d)):
             if f.startswith("original."):
                 ext = f.split(".")[-1].lower()
                 return _file(h, os.path.join(d, f), {"png": "image/png", "webp": "image/webp"}.get(ext, "image/jpeg"))
     return h.send_json({"error": "Not found"}, 404)
+
+
+def catalog_library():
+    """Everything that has a picture (not marked wrong), grouped by make, for the badge screen (/tv)."""
+    rows = {r["Folder"]: r for r in csv.DictReader(open(os.path.join(CAT, "badges-to-find.csv")))}
+    db = _catdb()
+    makes = {}
+    for r in db.execute("""SELECT folder, make, model, checked FROM badges WHERE status IN ('found','found_crop')
+                           AND (review IS NULL OR review = 'keep')"""):
+        c = rows.get(r["folder"])
+        if not c:
+            continue
+        m = makes.setdefault(r["make"], {"make": r["make"], "country": c["Country"], "emblem": None, "models": [],
+                                         "matthew": False})
+        item = {"folder": r["folder"], "v": r["checked"], "years": c["Years"], "kept": False}
+        if r["model"]:
+            m["models"].append({**item, "model": r["model"], "matthew": c["Matthew has it"] in ("yes", "probably")})
+        else:
+            m["emblem"] = item
+            m["matthew"] = c["Matthew has it"] == "yes"
+            m["years"] = c["Years"]
+    for m in makes.values():
+        m["models"].sort(key=lambda x: x["model"].lower())
+    out = sorted(makes.values(), key=lambda m: m["make"].lower())
+    return {"makes": out, "badges": sum(len(m["models"]) + (1 if m["emblem"] else 0) for m in out)}
 
 
 # ── video scanner ─────────────────────────────────────────────────────────────
@@ -325,6 +352,10 @@ def handle_get(h, path):
         view = parse_qs(urlparse(h.path).query).get("view", ["todo"])[0]
         body, code = catalog_list(view)
         h.send_json(body, code)
+    elif path in ("/tv", "/tv.html"):
+        _file(h, os.path.join(BASE_DIR, "badge-tv.html"), "text/html; charset=utf-8")
+    elif path == "/api/catalog/library":
+        h.send_json(catalog_library())
     elif path == "/catalog-img":
         from urllib.parse import parse_qs, urlparse
         q = parse_qs(urlparse(h.path).query)
