@@ -16,7 +16,7 @@ const COLLECTION_URL = `${GITHUB_RAW}/state/badge-collection.json`;
 const CACHE_TTL      = 60000;
 // Pages are read from GitHub (so a push goes live within a minute), with the deployed copy as a fallback.
 // HTML_SOURCE=local reads the files on disk instead (local testing).
-const PAGES = { '/': 'public/home.html', '/vault': 'public/index.html' };
+const PAGES = { '/': 'public/home.html', '/vault': 'public/index.html', '/library': 'public/library.html' };
 const MEDIA_DIR = path.join(__dirname, 'public', 'media');
 const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.svg': 'image/svg+xml' };
 
