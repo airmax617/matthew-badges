@@ -241,14 +241,15 @@ def catalog_library():
     rows = {r["Folder"]: r for r in csv.DictReader(open(os.path.join(CAT, "badges-to-find.csv")))}
     db = _catdb()
     makes = {}
-    for r in db.execute("""SELECT folder, make, model, checked FROM badges WHERE status IN ('found','found_crop')
+    for r in db.execute("""SELECT folder, make, model, checked, author, license, file_page FROM badges WHERE status IN ('found','found_crop')
                            AND (review IS NULL OR review = 'keep')"""):
         c = rows.get(r["folder"])
         if not c:
             continue
         m = makes.setdefault(r["make"], {"make": r["make"], "country": c["Country"], "emblem": None, "models": [],
                                          "matthew": False})
-        item = {"folder": r["folder"], "v": r["checked"], "years": c["Years"], "kept": False}
+        item = {"folder": r["folder"], "v": r["checked"], "years": c["Years"], "kept": False,
+                "credit": {"author": r["author"], "license": r["license"], "page": r["file_page"]}}
         if r["model"]:
             m["models"].append({**item, "model": r["model"], "matthew": c["Matthew has it"] in ("yes", "probably")})
         else:
