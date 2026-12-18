@@ -353,8 +353,15 @@ def handle_get(h, path):
         view = parse_qs(urlparse(h.path).query).get("view", ["todo"])[0]
         body, code = catalog_list(view)
         h.send_json(body, code)
-    elif path in ("/tv", "/tv.html"):
-        _file(h, os.path.join(BASE_DIR, "badge-tv.html"), "text/html; charset=utf-8")
+    elif path in ("/tv", "/tv.html"):   # same page as matthewspivak.com/library, reading the local export
+        _file(h, os.path.join(ROOT, "public", "library.html"), "text/html; charset=utf-8")
+    elif path.startswith("/library-data/"):
+        lib = os.path.join(ROOT, "public", "library")
+        f = os.path.realpath(os.path.join(lib, path[len("/library-data/"):]))
+        if f.startswith(lib + os.sep) and os.path.isfile(f):
+            _file(h, f, "application/json" if f.endswith(".json") else "image/jpeg")
+        else:
+            h.send_json({"error": "Not found"}, 404)
     elif path == "/api/catalog/library":
         h.send_json(catalog_library())
     elif path == "/catalog-img":

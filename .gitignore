@@ -12,3 +12,5 @@ state/image-review/
 state/videos/
 state/.publish.lock
 catalog/
+feedback-worker/.wrangler/
+state/library-feedback.jsonl

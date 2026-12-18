@@ -48,6 +48,18 @@ header input:focus { border-color:var(--accent); }
 .it.on { background:var(--hi); box-shadow:inset 3px 0 0 var(--accent); }
 .it:focus-visible { box-shadow:inset 0 0 0 2px var(--accent); }
 .it .chev { color:var(--mute); }
+.it[hidden] { display:none; }
+.find { border-bottom:1px solid var(--line); }
+.find input { width:100%; background:var(--panel); border:0; padding:9px 14px; outline:none; font-size:13px; }
+.find input:focus { box-shadow:inset 0 0 0 1px var(--accent); }
+.fb { margin-top:24px; max-width:640px; border-top:1px solid var(--line); padding-top:14px; }
+.fbb { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.fbb .btn.on { background:var(--accent); color:#111; border-color:var(--accent); }
+.fbform { margin-top:10px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+.fbform[hidden] { display:none; }
+.fbform textarea { width:100%; min-height:70px; background:var(--panel); border:1px solid var(--line); padding:10px; outline:none; resize:vertical; font:inherit; }
+.fbform textarea:focus { border-color:var(--accent); }
+.fbmsg { font-size:13px; color:var(--dim); margin:8px 0 0; min-height:1em; }
 .own { display:inline-block; width:8px; height:8px; background:var(--accent); margin-left:6px; vertical-align:middle; }
 .none { padding:14px; color:var(--dim); font-size:13px; }
 
@@ -93,7 +105,7 @@ header input:focus { border-color:var(--accent); }
 </head>
 <body>
 <header>
-  <a class="back" href="/">&lsaquo; Matthew's Badge Hunt</a>
+  <a class="back" id="back" href="/">&lsaquo; Matthew's Badge Hunt</a>
   <h1 id="home" tabindex="0">Badge Library</h1>
   <span class="num" id="count">loading</span>
   <span class="sp"></span>
@@ -110,12 +122,18 @@ header input:focus { border-color:var(--accent); }
 </div>
 <script>
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const BASE = "https://raw.githubusercontent.com/airmax617/matthew-badges/main/public/library/";
+const LOCAL = location.port === "8282";
+const BASE = LOCAL ? "/library-data/" : "https://raw.githubusercontent.com/airmax617/matthew-badges/main/public/library/";
+const FEEDBACK = "https://badge-feedback.claw-b43.workers.dev/feedback";
+if (LOCAL) document.getElementById("back")?.remove();
 const img = (it, n) => `${BASE}${n === "thumb" ? "thumb" : "img"}/${it.id}.jpg`;
 const NAMES = { "People's Republic of China": "China", "United States of America": "United States" };
 const UNKNOWN = "unknown";
 const mobile = matchMedia("(max-width:760px)");
 let LIB = [], ALL = [], S = {}, seq = [], pos = 0, timer = null;
+const F = { 0: "", 1: "", 2: "" };   // per-column filter text
+const SENT = new Set();
+const find = (col, what) => `<div class="find"><input data-find="${col}" placeholder="Filter ${what}" autocomplete="off" enterkeyhint="search"></div>`;
 
 // "1965-1973" → [1965..1973]; "1986-" or "1959" → [start]; "" → []
 function yearsOf(s) {
@@ -164,7 +182,7 @@ function colMakes() {
   if (q) {
     const w = q.split(/\s+/);
     const hits = ALL.filter((b) => w.every((x) => `${b.make} ${b.model}`.toLowerCase().includes(x))).slice(0, 300);
-    return `<section class="col"><div class="top"><span class="lbl">Results</span><span class="num">${hits.length}</span></div>
+    return `<section class="col"><div class="top"><span class="lbl">Results</span><span class="num">${hits.length}</span></div>${find(0, "results")}
       <div class="list">${hits.map((b) => item(0, "s|" + b.make + "|" + b.model, false,
         `${esc(b.model || "Brand emblem")}${own(b)}<span class="sub">${esc(b.make)}${b.years ? " · " + esc(yearLabel(b.years)) : ""}</span>`, thumb(b))).join("")
         || `<div class="none">Nothing matches yet.</div>`}</div></section>`;
@@ -173,7 +191,7 @@ function colMakes() {
   const list = LIB.filter((m) => !S.country || m.country === S.country);
   return `<section class="col"><div class="top"><span class="lbl">Make</span>
     <select id="country"><option value="">All countries</option>${countries.map((c) =>
-      `<option${c === S.country ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+      `<option${c === S.country ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></div>${find(0, "makes")}
     <div class="list">${list.map((m) => item(0, m.make, m.make === S.make,
       `${esc(m.make)}${own(m)}<span class="sub">${m.models.length} model${m.models.length === 1 ? "" : "s"}${m.country ? " · " + esc(m.country) : ""}</span>`,
       thumb(m.emblem))).join("")}</div></section>`;
@@ -195,7 +213,7 @@ function colSecond(m) {
       `${y}<span class="sub">${count[y]} model${count[y] === 1 ? "" : "s"}</span>`, "")).join("")
       + (unknown ? item(1, UNKNOWN, S.a === UNKNOWN, `Year not known<span class="sub">${unknown} model${unknown === 1 ? "" : "s"}</span>`, "") : "");
   }
-  return `<section class="col"><div class="top"><span class="lbl">${esc(m.make)}</span></div>${tabs}
+  return `<section class="col"><div class="top"><span class="lbl">${esc(m.make)}</span></div>${tabs}${find(1, S.by === "model" ? "models" : "years")}
     <div class="list">${rows || `<div class="none">No badges yet.</div>`}</div></section>`;
 }
 
@@ -204,12 +222,12 @@ function colThird(m) {
     const x = S.a === "_emblem" ? m.emblem : m.models.find((z) => z.model === S.a);
     if (!x || S.a === "_emblem") return "";
     const ys = x.ys.slice().reverse();
-    return `<section class="col"><div class="top"><span class="lbl">${esc(x.model)} · Year</span><span class="num">${ys.length || ""}</span></div>
+    return `<section class="col"><div class="top"><span class="lbl">${esc(x.model)} · Year</span><span class="num">${ys.length || ""}</span></div>${ys.length > 8 ? find(2, "years") : ""}
       <div class="list">${ys.map((y) => item(2, String(y), S.b === String(y), String(y), "")).join("")
         || `<div class="none">Years for this model aren't in the catalog yet.</div>`}</div></section>`;
   }
   const ms = m.models.filter((x) => (S.a === UNKNOWN ? !x.ys.length : x.ys.includes(+S.a)));
-  return `<section class="col"><div class="top"><span class="lbl">${S.a === UNKNOWN ? "Year not known" : esc(S.a)} · Model</span><span class="num">${ms.length}</span></div>
+  return `<section class="col"><div class="top"><span class="lbl">${S.a === UNKNOWN ? "Year not known" : esc(S.a)} · Model</span><span class="num">${ms.length}</span></div>${ms.length > 8 ? find(2, "models") : ""}
     <div class="list">${ms.map((x) => item(2, x.model, S.b === x.model,
       `${esc(x.model)}${own(x)}<span class="sub">${esc(yearLabel(x.years)) || "&nbsp;"}</span>`, thumb(x))).join("")}</div></section>`;
 }
@@ -237,6 +255,10 @@ function preview(b) {
     ${b.matthew ? `<div class="ownline">In Matthew's collection</div><br>` : ""}
     <button class="btn" id="big">Full screen</button>
     ${c.author ? `<p class="credit">Photo: ${esc(c.author)} · ${esc(c.license || "")} · <a href="${esc(c.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></p>` : ""}
+    <div class="fb"><span class="lbl">Something off with this picture?</span>
+      <div class="fbb"><button class="btn" data-fb="unclear">Picture unclear</button><button class="btn" data-fb="wrong">Wrong badge</button><button class="btn" data-fb="other">Other</button></div>
+      <div class="fbform" hidden><textarea id="fbnote" maxlength="600"></textarea><button class="btn" id="fbsend">Send</button></div>
+      <p class="fbmsg" id="fbmsg">${SENT.has(b.id) ? "Thanks, we got it. We'll fix it." : ""}</p></div>
     ${WIP}
   </section>`;
 }
@@ -251,6 +273,7 @@ function render(focusCol) {
   seq = list;
   const q = document.getElementById("q").value.trim();
   br.innerHTML = colMakes() + (m && !q ? colSecond(m) + (S.a ? colThird(m) : "") : "") + preview(q ? null : b);
+  br.querySelectorAll("[data-find]").forEach((inp) => { inp.value = F[inp.dataset.find]; applyFilter(+inp.dataset.find); });
   br.querySelectorAll(".list").forEach((l, i) => (l.scrollTop = scroll[i] || 0));
   br.querySelectorAll(".list").forEach((l) => {   // keep the picked row in view without scrolling the page
     const e = l.querySelector(".it.on");
@@ -269,7 +292,16 @@ function render(focusCol) {
   }
 }
 
+function applyFilter(col) {
+  const v = F[col].trim().toLowerCase();
+  const c = br.querySelectorAll(".col")[col];
+  if (!c) return;
+  c.querySelectorAll(".it").forEach((e) => (e.hidden = !!v && !e.textContent.toLowerCase().includes(v)));
+}
+
 function pick(col, key) {
+  if (col === 0) F[1] = F[2] = "";
+  if (col === 1) F[2] = "";
   if (col === 0) {
     if (key.startsWith("s|")) {
       const [, make, model] = key.split("|");
@@ -287,12 +319,50 @@ br.addEventListener("click", (e) => {
   const t = e.target.closest(".it");
   if (t) return pick(+t.dataset.col, t.dataset.key);
   const tab = e.target.closest("[data-by]");
-  if (tab) return go({ by: tab.dataset.by, a: "", b: "" });
+  if (tab) { F[1] = F[2] = ""; return go({ by: tab.dataset.by, a: "", b: "" }); }
+  const fb = e.target.closest("[data-fb]");
+  if (fb) {
+    br.querySelectorAll("[data-fb]").forEach((x) => x.classList.toggle("on", x === fb));
+    const form = br.querySelector(".fbform"), note = document.getElementById("fbnote");
+    form.hidden = false;
+    note.placeholder = { unclear: "Optional: what's hard to see?", wrong: "Optional: what badge is it really?",
+                         other: "What should we fix?" }[fb.dataset.fb];
+    note.focus();
+    return;
+  }
+  if (e.target.id === "fbsend") return sendFeedback();
   if (e.target.id === "big" || e.target.id === "pic") {
     const [b] = current(LIB.find((x) => x.make === S.make));
     openFull(seq, Math.max(0, seq.indexOf(b)));
   }
 });
+br.addEventListener("input", (e) => {
+  const f = e.target.dataset?.find;
+  if (f != null) { F[f] = e.target.value; applyFilter(+f); }
+});
+async function sendFeedback() {
+  const [b] = current(LIB.find((x) => x.make === S.make));
+  const kind = br.querySelector("[data-fb].on")?.dataset.fb;
+  const note = document.getElementById("fbnote").value.trim();
+  const msg = document.getElementById("fbmsg");
+  if (!b || !kind) return;
+  if (kind === "other" && !note) { msg.textContent = "Please write what we should fix."; return; }
+  document.getElementById("fbsend").disabled = true;
+  msg.textContent = "Sending…";
+  try {
+    const r = await fetch(FEEDBACK, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: b.id, kind, note, make: b.make, model: b.model || "Brand emblem", page: LOCAL ? "tv" : "site" }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "failed");
+    SENT.add(b.id);
+    br.querySelector(".fbform").hidden = true;
+    br.querySelectorAll("[data-fb]").forEach((x) => x.classList.remove("on"));
+    msg.textContent = "Thanks, we got it. We'll fix it.";
+  } catch (err) {
+    msg.textContent = "Couldn't send: " + err.message + ". Please try again.";
+    document.getElementById("fbsend").disabled = false;
+  }
+}
 br.addEventListener("change", (e) => { if (e.target.id === "country") { S.country = e.target.value; render(); } });
 window.addEventListener("popstate", () => { closeFull(); readHash(); render(); });
 document.getElementById("q").addEventListener("input", () => render());
@@ -333,6 +403,15 @@ document.addEventListener("keydown", (e) => {
     return e.preventDefault();
   }
   if (e.target.id === "q") { if (e.key === "Escape" || e.key === "ArrowDown") { e.target.blur(); br.querySelector(".it")?.focus(); } return; }
+  if (e.target.dataset?.find != null) {
+    if (e.key === "Escape" || e.key === "ArrowDown" || e.key === "Enter") {
+      e.preventDefault();
+      const first = br.querySelectorAll(".col")[+e.target.dataset.find]?.querySelector(".it:not([hidden])");
+      if (first) { first.focus(); if (e.key === "Enter") pick(+first.dataset.col, first.dataset.key); }
+    }
+    return;
+  }
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
   if (e.target.tagName === "SELECT") return;
   const cur = document.activeElement?.closest?.(".it");
   const cols = [...br.querySelectorAll(".col")];
@@ -340,7 +419,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     if (!cur) return inCol(0)?.focus();
-    const sib = e.key === "ArrowDown" ? cur.nextElementSibling : cur.previousElementSibling;
+    let sib = e.key === "ArrowDown" ? cur.nextElementSibling : cur.previousElementSibling;
+    while (sib && sib.hidden) sib = e.key === "ArrowDown" ? sib.nextElementSibling : sib.previousElementSibling;
     if (sib?.classList.contains("it")) { sib.focus(); pick(+sib.dataset.col, sib.dataset.key); }
   } else if (e.key === "ArrowRight") {
     e.preventDefault();

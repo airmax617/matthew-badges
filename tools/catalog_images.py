@@ -360,6 +360,9 @@ def save(db, row, res, review=None):
 
 def review_queue(log):
     """Badges marked Wrong / Try again on the review page, one at a time, until none are left."""
+    if not cv.api_ready():
+        log("review queue: Claude API not ready (out of credit?); badges stay queued, nothing deleted")
+        return
     db = open_images_db()
     rows = {r["Folder"]: r for r in csv.DictReader(open(os.path.join(CAT, "badges-to-find.csv")))}
     done = set()

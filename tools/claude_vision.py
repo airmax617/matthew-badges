@@ -41,6 +41,16 @@ def client():
     return _client
 
 
+def api_ready():
+    """True if the API answers (False when out of credit or the key is bad), so callers can wait instead of failing badges."""
+    try:
+        client().messages.create(model="claude-haiku-5-5", max_tokens=1, messages=[{"role": "user", "content": "ok"}])
+        return True
+    except Exception as e:
+        print(f"Claude API not ready: {str(e)[:160]}")
+        return False
+
+
 def image_block(img, max_px=1568, quality=85):
     """PIL image (or path) -> base64 image content block."""
     if not isinstance(img, Image.Image):

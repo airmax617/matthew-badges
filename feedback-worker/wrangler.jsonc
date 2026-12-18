@@ -1,0 +1,7 @@
+{
+  "name": "badge-feedback",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "kv_namespaces": [{ "binding": "FB", "id": "a2b847a60cfb45b5b5206c52f6a8d73d" }]
+}
