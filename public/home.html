@@ -63,9 +63,13 @@ p { margin: 0; max-width: 62ch; }
 .nav ul a { text-decoration: none; color: var(--on-dark-2); }
 .nav ul a:hover { color: var(--on-dark); }
 .nav .cta-sm { background: var(--red); color: #fff; padding: 8px 14px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: .9rem; white-space: nowrap; }
-@media (max-width: 760px) { .nav ul { display: none; } }
+.nav .nav-r { display: flex; align-items: center; gap: 12px; }
+.nav .lib-sm { display: none; color: var(--on-dark); font-weight: 700; font-size: .9rem; text-decoration: none; white-space: nowrap; }
+@media (max-width: 760px) { .nav ul { display: none; } .nav .lib-sm { display: inline; } }
 .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 480px) { .brand { font-size: 1.1rem; gap: 8px; } .brand i { width: 18px; height: 18px; flex: none; } .nav .cta-sm { padding: 7px 11px; font-size: .82rem; } }
+@media (max-width: 400px) { .brand { font-size: .98rem !important; } .brand i { display: none; } }
+@media (max-width: 374px) { .nav .cta-x { display: none; } }
+@media (max-width: 480px) { .nav .wrap { gap: 10px; } .nav .nav-r { gap: 9px; } .nav .lib-sm { font-size: .82rem; } .brand { font-size: 1.1rem; gap: 8px; white-space: nowrap; } .brand i { width: 18px; height: 18px; flex: none; } .nav .cta-sm { padding: 7px 11px; font-size: .82rem; } }
 
 /* hero */
 .hero { position: relative; background: var(--garage); color: var(--on-dark); overflow: hidden; }
@@ -236,7 +240,7 @@ footer .wrap { padding-block: 28px; display: flex; flex-wrap: wrap; justify-cont
       <li><a href="#vault">The vault</a></li>
       <li><a href="/library">Badge library</a></li>
     </ul>
-    <a class="cta-sm" href="#send">Send a badge</a>
+    <span class="nav-r"><a class="lib-sm" href="/library">Library</a><a class="cta-sm" href="#send">Send<span class="cta-x"> a badge</span></a></span>
   </div>
 </nav>
 
@@ -476,10 +480,66 @@ footer .wrap { padding-block: 28px; display: flex; flex-wrap: wrap; justify-cont
 
 <footer>
   <div class="wrap">
-    <span>Matthew's Badge Hunt · made with his dad</span>
+    <span id="hubTap" style="cursor:default;-webkit-user-select:none;user-select:none">Matthew's Badge Hunt · made with his dad</span>
     <span>Questions or a badge to offer: <span style="user-select:all">spivak.matt@gmail.com</span></span>
   </div>
 </footer>
+
+<div id="hub" hidden>
+  <div class="hub-card" role="dialog" aria-label="Family sites">
+    <button class="hub-x" type="button" aria-label="Close">×</button>
+    <h2>Spivak HQ</h2>
+    <h3>Matthew</h3>
+    <a href="/">Badge Hunt <small>this site</small></a>
+    <a href="/vault">Badge Vault <small>his full collection</small></a>
+    <a href="/library">Badge Library <small>badges of every car</small></a>
+    <a href="https://cogat.matthewspivak.com">Brain Garage <small>CogAT practice · coach login shows the Coach's Board</small></a>
+    <h3>Family</h3>
+    <a href="https://septa.semeet.com">Kate's Train Finder <small>live SEPTA departures</small></a>
+    <a href="https://narm.semeet.com">NARM Finder <small>nearby museums + visit tracker</small></a>
+    <h3>Dad's tools <small>login</small></h3>
+    <a href="https://watcher.semeet.com">Inventory Watcher <small>FWGS bottles</small></a>
+    <h3>On Tailscale only</h3>
+    <a href="http://100.75.67.4:8282/">Badge Scanner <small>add a badge</small></a>
+    <a href="http://100.75.67.4:8282/review">Badge photo review</a>
+    <a href="http://100.75.67.4:8282/catalog-review">Catalog review</a>
+    <a href="http://100.75.67.4:8282/video">Video badge scanner</a>
+    <a href="http://100.75.67.4:8383/">Bottle Scanner</a>
+    <h3>Business sites</h3>
+    <a href="https://medladderiq.com">MedLadderIQ</a>
+    <a href="https://rightchoiceasphalt.com">Right Choice Asphalt</a>
+    <a href="https://welcomepediatrics.com">Welcome Pediatrics</a>
+    <a href="https://lenell-boutique.claw-b43.workers.dev">LeNell's Boutique <small>login</small></a>
+    <a href="https://semeet.com">semeet.com <small>for sale</small></a>
+  </div>
+</div>
+<style>
+#hub { position: fixed; inset: 0; z-index: 100; background: rgba(10,12,14,.7); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 40px 16px; }
+#hub[hidden] { display: none; }
+.hub-card { position: relative; background: var(--paper); color: var(--ink); border-radius: 18px; padding: 22px 22px 18px; width: 100%; max-width: 440px; font-family: var(--body); }
+.hub-card h2 { font-family: var(--display); font-size: 2rem; margin: 0 0 4px; text-transform: uppercase; }
+.hub-card h3 { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--red); margin: 16px 0 4px; }
+.hub-card h3 small { color: #6b7480; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.hub-card a { display: block; padding: 9px 0; border-bottom: 1px solid #dde3e6; color: var(--ink); text-decoration: none; font-weight: 700; }
+.hub-card a small { display: block; font-weight: 400; color: #6b7480; font-size: .85rem; }
+.hub-x { position: absolute; top: 10px; right: 14px; border: 0; background: none; font-size: 1.8rem; line-height: 1; cursor: pointer; color: var(--ink); }
+</style>
+<script>
+(() => {
+  const hub = document.getElementById('hub');
+  const open = () => { hub.hidden = false; document.body.style.overflow = 'hidden'; };
+  const close = () => { hub.hidden = true; document.body.style.overflow = ''; if (location.hash === '#hub') history.replaceState(null, '', location.pathname); };
+  let taps = [];
+  document.getElementById('hubTap').addEventListener('click', () => {
+    const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
+    if (taps.length >= 5) { taps = []; open(); }
+  });
+  hub.addEventListener('click', (e) => { if (e.target === hub || e.target.classList.contains('hub-x')) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !hub.hidden) close(); });
+  if (location.hash === '#hub') open();
+  addEventListener('hashchange', () => { if (location.hash === '#hub') open(); });
+})();
+</script>
 
 <script>
 const BADGES = [{"id": "1def95ba", "make": "Lada", "name": "Front Grille Emblem", "years": "1970-1980s", "rarity": "rare"}, {"id": "ac32cdbd", "make": "Volvo", "name": "Rear Model Badge (VOLVO 144 S emblem)", "years": "1967-1972", "rarity": "rare"}, {"id": "06ceaed6", "make": "Ford", "name": "Hood Emblem (Gear and Lightning Bolt)", "years": "1961-1966", "rarity": "uncommon"}, {"id": "706cd205", "make": "Jaguar", "name": "Rear Boot Lid 'E TYPE' Script Badge", "years": "Approx. 1965-1971 (4.2-litre Series 1 and Series 2 era)", "rarity": "uncommon"}, {"id": "84468f96", "make": "Ford", "name": "Stand-Up Hood Ornament (Running Horse 'II')", "years": "1974-1978", "rarity": "uncommon"}, {"id": "8cf630c0", "make": "Maserati", "name": "Oval Trident Emblem (hood/trunk/nose badge)", "years": "approx. 1998-2015", "rarity": "uncommon"}, {"id": "2fa79d82", "make": "Harley-Davidson", "name": "Skull #1 Logo Medallion", "years": "c. 2008-present (Skull #1 logo era)", "rarity": "uncommon"}, {"id": "34f019db", "make": "Saab", "name": "SAAB Script Nameplate Badge", "years": "Approx. 1980s-2011", "rarity": "uncommon"}, {"id": "a90aba01", "make": "Saab", "name": "Saab Griffin Roundel Emblem", "years": "2000-2012", "rarity": "uncommon"}, {"id": "f85a3efa", "make": "Saab", "name": "Saab-Scania Roundel Emblem (Hood/Trunk Badge)", "years": "1984-2000", "rarity": "uncommon"}, {"id": "c5dd3525", "make": "Jaguar", "name": "'Leaper' Hood Ornament (Bonnet Mascot)", "years": "1950s-2000s (exact version uncertain)", "rarity": "uncommon"}, {"id": "27b7ce37", "make": "Citroën", "name": "Double Chevron Emblem (grille / tailgate badge)", "years": "approx. 1985-2009 (sharp chrome chevron style, before the rounded 2009 logo)", "rarity": "uncommon"}, {"id": "cd7c322b", "make": "Citroën", "name": "Double Chevron Emblem (pair of chrome chevrons)", "years": "Approx. 1959-1985", "rarity": "uncommon"}, {"id": "e9d49f1e", "make": "Fiat", "name": "Wheel Center Cap / Center Cap Emblem", "years": "Approx. 1970s-1980s (this tall lettering style; reproductions are still made today)", "rarity": "uncommon"}, {"id": "be030577", "make": "Citroën", "name": "Rear Tailgate / Trunk Script Badge", "years": "Approx. 1985-2009", "rarity": "uncommon"}, {"id": "8f6efcbf", "make": "Jaguar", "name": "Growler Wheel Center Cap Emblem", "years": "Approx. 1997-2010", "rarity": "common"}, {"id": "c27a6ed1", "make": "Porsche", "name": "Wheel Center Cap", "years": "Approx. 2008-2023 (colored crest on silver cap; exact years can't be confirmed from the front)", "rarity": "common"}, {"id": "e9e46a76", "make": "MINI", "name": "MINI Winged Logo Emblem (Hood/Trunk style)", "years": "2001-2015", "rarity": "common"}, {"id": "5129686c", "make": "Fiat", "name": "Front Grille / Rear Tailgate Emblem", "years": "2007-present (logo design era)", "rarity": "common"}, {"id": "fcc97621", "make": "Renault", "name": "Diamond Logo Emblem", "years": "Approx. 1992-2015 (faceted 3D chrome diamond era)", "rarity": "common"}];
